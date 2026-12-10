@@ -7,15 +7,30 @@ import { notFound } from '@/shared/utilities/crud.js';
 export const DEFAULT_TAGS = ['visited', 'next meet point', 'good place'];
 
 const tag = z.string().trim().toLowerCase().min(1).max(40);
-const body = z.object({
+// the fields of a pin; `body` fills in blanks for a new pin, `patch` touches only what was sent
+const fields = {
     title: z.string().trim().min(1).max(200),
-    note: z.string().trim().max(2000).default(''),
-    tag: tag.default('saved'),
-    address: z.string().trim().max(500).default(''),
+    note: z.string().trim().max(2000),
+    tag,
+    address: z.string().trim().max(500),
+    phone: z.string().trim().max(60),
+    website: z.string().trim().max(500),
+    opening_hours: z.string().trim().max(1000),
+    category: z.string().trim().max(80),
     latitude: z.coerce.number().min(-90).max(90),
     longitude: z.coerce.number().min(-180).max(180),
+};
+const body = z.object({
+    ...fields,
+    note: fields.note.default(''),
+    tag: tag.default('saved'),
+    address: fields.address.default(''),
+    phone: fields.phone.default(''),
+    website: fields.website.default(''),
+    opening_hours: fields.opening_hours.default(''),
+    category: fields.category.default(''),
 });
-const patch = body.partial();
+const patch = z.object(fields).partial();
 
 /**
  * Map pins. "team" pins belong to the team in the X-Team-Id header and everyone in it sees them;
@@ -51,9 +66,9 @@ export function makePinsRouter(scope: 'team' | 'personal') {
     router.post('/', withDatabase(async (req, res, _n, db) => {
         const b = validate(body, req.body);
         const row = await db.queryOne(
-            `INSERT INTO pins (team_id, owner_id, title, note, tag, address, latitude, longitude)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-            [teamId(req), req.user!.id, b.title, b.note, b.tag, b.address, b.latitude, b.longitude],
+            `INSERT INTO pins (team_id, owner_id, title, note, tag, address, phone, website, opening_hours, category, latitude, longitude)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+            [teamId(req), req.user!.id, b.title, b.note, b.tag, b.address, b.phone, b.website, b.opening_hours, b.category, b.latitude, b.longitude],
         );
         res.status(201).json(row);
     }));
